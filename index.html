@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Simulador Financeiro — Margem &amp; Crescimento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+:root{
+  --bg:#07090F;--s1:#0D1220;--s2:#121929;--s3:#1A2336;
+  --border:rgba(255,255,255,.07);--border2:rgba(255,255,255,.13);
+  --green:#00E5A0;--blue:#3B82F6;--red:#F43F5E;--amber:#F59E0B;
+  --text:#E2E8F5;--muted:#5B6C8A;--muted2:#8898B0;
+  --fd:'Syne',sans-serif;--fb:'DM Sans',sans-serif;--r:12px;
+}
+body{font-family:var(--fb);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,229,160,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,160,.025) 1px,transparent 1px);
+  background-size:48px 48px;pointer-events:none;z-index:0;
+}
+
+/* HERO */
+.hero{position:relative;z-index:1;text-align:center;padding:72px 20px 52px;}
+.hero::after{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:700px;height:320px;background:radial-gradient(ellipse at 50% 0%,rgba(0,229,160,.13),transparent 68%);pointer-events:none;}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border:1px solid rgba(0,229,160,.3);border-radius:999px;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--green);font-weight:600;margin-bottom:22px;}
+.hero h1{font-family:var(--fd);font-size:clamp(2rem,5.5vw,3.6rem);font-weight:800;line-height:1.08;letter-spacing:-1.5px;margin-bottom:18px;background:linear-gradient(140deg,#fff 35%,var(--green) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.hero p{font-size:1.05rem;color:var(--muted2);max-width:520px;margin:0 auto;line-height:1.75;font-weight:300;}
+
+/* LAYOUT */
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px 100px;position:relative;z-index:1;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}.grid4{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.grid4{grid-template-columns:1fr 1fr}}
+
+/* CARD */
+.card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:26px;position:relative;overflow:hidden;transition:border-color .3s;}
+.card:hover{border-color:rgba(0,229,160,.18);}
+.card::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 0% 0%,rgba(0,229,160,.04),transparent 60%);opacity:0;transition:opacity .3s;pointer-events:none;}
+.card:hover::before{opacity:1;}
+.card-title{font-family:var(--fd);font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--green);margin-bottom:20px;display:flex;align-items:center;gap:8px;}
+
+/* INPUTS */
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.5px;margin-bottom:6px;text-transform:uppercase;}
+.field input{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--green);font-family:var(--fd);font-size:15px;font-weight:700;outline:none;transition:border-color .2s,box-shadow .2s;-moz-appearance:textfield;}
+.field input::-webkit-outer-spin-button,.field input::-webkit-inner-spin-button{-webkit-appearance:none;}
+.field input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(0,229,160,.1);}
+.field small{font-size:11px;color:var(--muted);margin-top:4px;display:block;}
+
+/* KPIS */
+.kpi{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:20px;position:relative;overflow:hidden;}
+.kpi::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--green),var(--blue));opacity:.5;}
+.kpi-label{font-size:10px;text-transform:uppercase;letter-spacing:.9px;color:var(--muted);margin-bottom:8px;font-weight:600;}
+.kpi-value{font-family:var(--fd);font-size:1.55rem;font-weight:800;color:var(--text);line-height:1;}
+.kpi-value.g{color:var(--green);}.kpi-value.r{color:var(--red);}.kpi-value.b{color:var(--blue);}.kpi-value.a{color:var(--amber);}
+
+/* DRE ROWS */
+.r-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:13.5px;}
+.r-row:last-child{border-bottom:none;}
+.r-row .l{color:var(--muted2);}.r-row .v{font-family:var(--fd);font-weight:700;color:var(--text);}
+.r-row.hi .l{color:var(--text);font-weight:600;}.r-row.hi .v{color:var(--green);font-size:17px;}
+.r-row.dn .v{color:var(--red);}.r-row.am .v{color:var(--amber);}.r-row.bb .v{color:var(--blue);}
+
+/* SECTION DIVIDER */
+.sec{font-family:var(--fd);font-size:10.5px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);margin:30px 0 14px;display:flex;align-items:center;gap:10px;}
+.sec::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* TABELAS */
+.tbl-wrap{overflow-x:auto;margin-top:8px;}
+table{width:100%;border-collapse:collapse;font-size:12.5px;}
+th{background:var(--s3);padding:10px 14px;text-align:right;font-family:var(--fd);font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.5px;border-bottom:1px solid var(--border);white-space:nowrap;}
+th:first-child{text-align:left;}
+td{padding:9px 14px;text-align:right;border-bottom:1px solid var(--border);font-family:var(--fd);font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;}
+td:first-child{text-align:left;color:var(--muted2);font-family:var(--fb);font-size:12px;font-weight:400;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(255,255,255,.02);}
+.tg{color:var(--green)!important;}.tr{color:var(--red)!important;}.ta{color:var(--amber)!important;}.tb{color:var(--blue)!important;}.tbold{font-weight:800!important;}
+tr.rowhl td{background:rgba(0,229,160,.05);}
+
+/* DIAGNÓSTICO */
+.diag{background:linear-gradient(135deg,rgba(245,158,11,.08),rgba(244,63,94,.06));border:1px solid rgba(245,158,11,.25);border-radius:var(--r);padding:22px 24px;margin-top:6px;}
+.diag h3{font-family:var(--fd);font-size:13px;font-weight:700;color:var(--amber);margin-bottom:10px;letter-spacing:.5px;}
+.diag ul{list-style:none;display:flex;flex-direction:column;gap:7px;}
+.diag li{font-size:13px;color:var(--muted2);line-height:1.55;padding-left:16px;position:relative;}
+.diag li::before{content:'â†'';position:absolute;left:0;color:var(--amber);font-weight:700;}
+
+/* BTN DOWNLOAD */
+.btn-dl{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px 24px;background:linear-gradient(135deg,var(--green),#00c98a);border:none;border-radius:var(--r);font-family:var(--fd);font-size:15px;font-weight:800;color:#071510;cursor:pointer;letter-spacing:.3px;transition:transform .2s,box-shadow .2s;margin-top:24px;box-shadow:0 4px 24px rgba(0,229,160,.25);}
+.btn-dl:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,229,160,.35);}
+.btn-dl svg{width:20px;height:20px;flex-shrink:0;}
+
+/* MODAL */
+.overlay{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .3s;}
+.overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--s1);border:1px solid var(--border2);border-radius:18px;padding:36px;width:100%;max-width:460px;position:relative;transform:translateY(20px) scale(.97);transition:transform .35s cubic-bezier(.34,1.56,.64,1);box-shadow:0 24px 80px rgba(0,0,0,.6);}
+.overlay.open .modal{transform:translateY(0) scale(1);}
+.modal-close{position:absolute;top:16px;right:18px;background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1;padding:4px;transition:color .2s;}
+.modal-close:hover{color:var(--text);}
+.modal h2{font-family:var(--fd);font-size:1.3rem;font-weight:800;margin-bottom:6px;letter-spacing:-.3px;}
+.modal .sub{font-size:13px;color:var(--muted2);margin-bottom:24px;line-height:1.6;}
+.modal .field input{background:var(--s2);color:var(--text);font-size:14px;font-weight:500;}
+.btn-submit{width:100%;padding:14px;background:var(--green);border:none;border-radius:8px;font-family:var(--fd);font-size:14px;font-weight:800;color:#071510;cursor:pointer;transition:background .2s,transform .15s;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:8px;}
+.btn-submit:hover{background:#00c98a;transform:translateY(-1px);}
+.btn-submit:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+.modal-success{text-align:center;display:none;}
+.ok-ico{font-size:52px;margin-bottom:14px;}
+.modal-success h3{font-family:var(--fd);font-size:1.2rem;font-weight:800;margin-bottom:8px;}
+.modal-success p{font-size:13px;color:var(--muted2);margin-bottom:22px;line-height:1.6;}
+.btn-pdf-final{display:inline-flex;align-items:center;gap:8px;padding:13px 24px;background:linear-gradient(135deg,var(--green),#00c98a);border:none;border-radius:8px;font-family:var(--fd);font-size:14px;font-weight:800;color:#071510;cursor:pointer;transition:transform .2s,box-shadow .2s;box-shadow:0 4px 20px rgba(0,229,160,.3);}
+.btn-pdf-final:hover{transform:translateY(-2px);}
+.err-msg{font-size:12px;color:var(--red);margin-top:8px;display:none;text-align:center;}
+.spin{width:18px;height:18px;border:2px solid transparent;border-top-color:#071510;border-radius:50%;animation:spin .7s linear infinite;display:none;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+footer{position:relative;z-index:1;text-align:center;padding:32px 20px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);}
+@media(max-width:560px){.card{padding:20px;}.modal{padding:24px;}.hero{padding:52px 16px 40px;}}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="badge">&#127919; Ferramenta Gratuita</div>
+  <h1>Simulador Financeiro<br/>de Margem &amp; Crescimento</h1>
+  <p>Descubra em segundos onde está o seu dinheiro, qual o seu ponto de equilíbrio e como aumentar o lucro reduzindo o CAC ou subindo o ticket médio.</p>
+</section>
+
+<div class="wrap">
+
+  <!-- KPIs -->
+  <div class="grid4" style="margin-bottom:20px">
+    <div class="kpi"><div class="kpi-label">&#128176; Lucro Líquido</div><div class="kpi-value g" id="k-lucro">—</div></div>
+    <div class="kpi"><div class="kpi-label">&#128202; Margem Líquida</div><div class="kpi-value b" id="k-margem">—</div></div>
+    <div class="kpi"><div class="kpi-label">&#9878; Ponto Equilíbrio</div><div class="kpi-value a" id="k-pe">—</div></div>
+    <div class="kpi"><div class="kpi-label">&#128722; Nº de Vendas</div><div class="kpi-value" id="k-vendas">—</div></div>
+  </div>
+
+  <!-- INPUTS + DRE -->
+  <div class="grid2">
+
+    <!-- ESQUERDA: INPUTS -->
+    <div>
+      <div class="card">
+        <div class="card-title">&#9881;&#65039; Variáveis do Negócio</div>
+        <div class="grid2" style="gap:12px">
+          <div class="field"><label>Faturamento (R$)</label><input type="number" id="faturamento" value="90000"/></div>
+          <div class="field"><label>Ticket Médio (R$)</label><input type="number" id="ticket" value="49.90" step="0.01"/></div>
+          <div class="field"><label>Markup</label><input type="number" id="markup" value="2.5" step="0.1"/><small>Ex: 2,5 = preço é 2,5× o custo</small></div>
+          <div class="field"><label>CAC — Custo por Venda (R$)</label><input type="number" id="cac" value="10" step="0.5"/></div>
+          <div class="field"><label>Imposto Entrada (%)</label><input type="number" id="impEntrada" value="9" step="0.5"/></div>
+          <div class="field"><label>Imposto Saída (%)</label><input type="number" id="impSaida" value="9" step="0.5"/></div>
+          <div class="field"><label>Gateway/Cartão (%)</label><input type="number" id="gateway" value="4" step="0.5"/></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <div class="card-title">&#127970; Custos Fixos Mensais</div>
+        <div class="grid2" style="gap:12px">
+          <div class="field"><label>Aluguel (R$)</label><input type="number" id="cf-aluguel" value="7000"/></div>
+          <div class="field"><label>Salários (R$)</label><input type="number" id="cf-salarios" value="5000"/></div>
+          <div class="field"><label>Energia (R$)</label><input type="number" id="cf-energia" value="3000"/></div>
+          <div class="field"><label>Agência Marketing (R$)</label><input type="number" id="cf-agencia" value="3000"/></div>
+          <div class="field"><label>Contador (R$)</label><input type="number" id="cf-contador" value="800"/></div>
+          <div class="field"><label>Segurança (R$)</label><input type="number" id="cf-seguranca" value="400"/></div>
+          <div class="field"><label>Ferramentas/IA (R$)</label><input type="number" id="cf-ferramentas" value="368"/></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIREITA: DRE -->
+    <div>
+      <div class="card">
+        <div class="card-title">&#128203; DRE — Demonstrativo de Resultado</div>
+        <div class="r-row hi"><span class="l">Faturamento Bruto</span><span class="v" id="d-fat">—</span></div>
+        <div class="sec">Custos Variáveis</div>
+        <div class="r-row"><span class="l">CMV (Custo da Mercadoria)</span><span class="v dn" id="d-cmv">—</span></div>
+        <div class="r-row"><span class="l">Imposto na Entrada</span><span class="v dn" id="d-iEnt">—</span></div>
+        <div class="r-row"><span class="l">Imposto na Saída</span><span class="v dn" id="d-iSai">—</span></div>
+        <div class="r-row"><span class="l">Taxa Gateway/Cartão</span><span class="v dn" id="d-gw">—</span></div>
+        <div class="r-row"><span class="l">Tráfego / Anúncios</span><span class="v dn" id="d-trafego">—</span></div>
+        <div class="r-row hi"><span class="l">Total Custos Variáveis</span><span class="v dn" id="d-cv">—</span></div>
+        <div class="sec">Margem de Contribuição</div>
+        <div class="r-row hi"><span class="l">= Margem de Contribuição (R$)</span><span class="v" id="d-mc">—</span></div>
+        <div class="r-row"><span class="l">Margem de Contribuição (%)</span><span class="v bb" id="d-mc-pct">—</span></div>
+        <div class="sec">Custos Fixos</div>
+        <div class="r-row hi"><span class="l">Total Custos Fixos</span><span class="v dn" id="d-cf">—</span></div>
+        <div class="sec">Resultado Final</div>
+        <div class="r-row hi"><span class="l">&#128176; Lucro Líquido</span><span class="v" id="d-lucro">—</span></div>
+        <div class="r-row"><span class="l">Margem Líquida (%)</span><span class="v bb" id="d-marg-pct">—</span></div>
+        <div class="r-row am"><span class="l">&#9878; Ponto de Equilíbrio (R$)</span><span class="v" id="d-pe">—</span></div>
+        <div class="r-row am"><span class="l">&#9878; Ponto de Equilíbrio (vendas)</span><span class="v" id="d-pe-v">—</span></div>
+      </div>
+      <div class="diag" id="diagBox">
+        <h3>&#9888;&#65039; Diagnóstico Automático</h3>
+        <ul id="diagList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABELA CAC -->
+  <div class="sec" style="margin-top:36px">Simulação — Impacto do CAC no Lucro</div>
+  <div class="card">
+    <div class="card-title">&#128249; O que acontece conforme o CAC cai?</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th style="text-align:left">Métrica</th>
+          <th>CAC R$10<br/><small style="opacity:.6">Atual</small></th>
+          <th>CAC R$8</th><th>CAC R$6</th><th>CAC R$4</th><th>CAC R$2</th>
+        </tr></thead>
+        <tbody id="tbodyCAC"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TABELA TICKET -->
+  <div class="sec" style="margin-top:28px">Simulação — Impacto do Ticket Médio no Lucro</div>
+  <div class="card">
+    <div class="card-title">&#128176; O que acontece quando você aumenta o ticket?</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th style="text-align:left">Métrica</th>
+          <th>R$49,90<br/><small style="opacity:.6">Atual</small></th>
+          <th>R$69,90</th><th>R$89,90</th><th>R$109,90</th><th>R$149,90</th>
+        </tr></thead>
+        <tbody id="tbodyTicket"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- BOTÃO PDF -->
+  <button class="btn-dl" id="btnDownload">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="7 10 12 15 17 10"/>
+      <line x1="12" y1="15" x2="12" y2="3"/>
+    </svg>
+    Baixar Análise Completa em PDF
+  </button>
+
+</div>
+
+<footer>Simulador Financeiro — Ferramenta gratuita para análise de margem e crescimento.</footer>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <button class="modal-close" id="modalClose">&#10005;</button>
+    <div id="formSection">
+      <h2>&#128229; Receba sua análise em PDF</h2>
+      <p class="sub">Preencha seus dados para gerar e receber o PDF gratuitamente. Sem spam.</p>
+      <div class="field"><label>Nome completo</label><input type="text" id="m-nome" placeholder="João Silva"/></div>
+      <div class="field"><label>WhatsApp (com DDD)</label><input type="text" id="m-whatsapp" placeholder="(11) 99999-9999"/></div>
+      <div class="field"><label>E-mail</label><input type="email" id="m-email" placeholder="joao@email.com"/></div>
+      <p class="err-msg" id="errMsg">&#9888; Preencha todos os campos corretamente.</p>
+      <button class="btn-submit" id="btnSubmit">
+        <span id="btnTxt">Gerar meu PDF agora</span>
+        <div class="spin" id="btnSpin"></div>
+      </button>
+    </div>
+    <div class="modal-success" id="successSection">
+      <div class="ok-ico">&#127881;</div>
+      <h3>Análise pronta!</h3>
+      <p>Dados salvos! O PDF também foi enviado para o seu e-mail. Clique abaixo para baixar agora.</p>
+      <button class="btn-pdf-final" id="btnFinalPDF">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Baixar PDF agora
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// CONFIGURAÇÕES — MANUS: SUBSTITUIR AQUI
+// ═══════════════════════════════════════
+const CFG = {
+  SUPABASE_URL:       'COLE_SUA_SUPABASE_URL_AQUI',
+  SUPABASE_ANON_KEY:  'COLE_SUA_SUPABASE_ANON_KEY_AQUI',
+  SUPABASE_TABLE:     'leads',
+  EMAILJS_PUBLIC_KEY: 'COLE_SUA_EMAILJS_PUBLIC_KEY_AQUI',
+  EMAILJS_SERVICE_ID: 'COLE_SEU_EMAILJS_SERVICE_ID_AQUI',
+  EMAILJS_TEMPLATE_ID:'COLE_SEU_EMAILJS_TEMPLATE_ID_AQUI',
+};
+
+// ═══════════════════════════════════════
+// INIT LIBS
+// ═══════════════════════════════════════
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+emailjs.init(CFG.EMAILJS_PUBLIC_KEY);
+
+// ═══════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════
+const fmt    = v => 'R$ ' + Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtPct = v => (v*100).toFixed(1)+'%';
+const fmtN   = v => Math.round(v).toLocaleString('pt-BR');
+const gi     = id => parseFloat(document.getElementById(id).value)||0;
+const setEl  = (id,v) => { const e=document.getElementById(id); if(e) e.textContent=v; };
+
+// ═══════════════════════════════════════
+// CÁLCULO CORE
+// ═══════════════════════════════════════
+function calcAll(fat,ticket,markup,cac,impEnt,impSai,gw,cf){
+  const vendas  = Math.round(fat/ticket);
+  const cmv     = fat/markup;
+  const iEnt    = cmv*(impEnt/100);
+  const iSai    = fat*(impSai/100);
+  const gateway = fat*(gw/100);
+  const trafego = vendas*cac;
+  const totalCV = cmv+iEnt+iSai+gateway+trafego;
+  const mc      = fat-totalCV;
+  const mcPct   = mc/fat;
+  const lucro   = mc-cf;
+  const margLiq = lucro/fat;
+  const pe      = mcPct>0 ? cf/mcPct : 0;
+  const peV     = ticket>0 ? Math.round(pe/ticket) : 0;
+  return {fat,ticket,markup,cac,cf,vendas,cmv,iEnt,iSai,gateway,trafego,totalCV,mc,mcPct,lucro,margLiq,pe,peV};
+}
+
+function readInputs(){
+  const cf = gi('cf-aluguel')+gi('cf-salarios')+gi('cf-energia')+gi('cf-agencia')+gi('cf-contador')+gi('cf-seguranca')+gi('cf-ferramentas');
+  return calcAll(gi('faturamento'),gi('ticket'),gi('markup'),gi('cac'),gi('impEntrada'),gi('impSaida'),gi('gateway'),cf);
+}
+
+// ═══════════════════════════════════════
+// RENDERIZA DRE
+// ═══════════════════════════════════════
+function renderDRE(r){
+  setEl('d-fat',  fmt(r.fat));
+  setEl('d-cmv',  '('+fmt(r.cmv)+')');
+  setEl('d-iEnt', '('+fmt(r.iEnt)+')');
+  setEl('d-iSai', '('+fmt(r.iSai)+')');
+  setEl('d-gw',   '('+fmt(r.gateway)+')');
+  setEl('d-trafego','('+fmt(r.trafego)+')');
+  setEl('d-cv',   '('+fmt(r.totalCV)+')');
+  setEl('d-mc',   fmt(r.mc));
+  setEl('d-mc-pct', fmtPct(r.mcPct));
+  setEl('d-cf',   '('+fmt(r.cf)+')');
+  const lEl = document.getElementById('d-lucro');
+  if(lEl){ lEl.textContent=fmt(r.lucro); lEl.style.color=r.lucro>=0?'var(--green)':'var(--red)'; }
+  setEl('d-marg-pct', fmtPct(r.margLiq));
+  setEl('d-pe',   fmt(r.pe));
+  setEl('d-pe-v', fmtN(r.peV)+' vendas');
+}
+
+// ═══════════════════════════════════════
+// RENDERIZA KPIs
+// ═══════════════════════════════════════
+function renderKPIs(r){
+  const lKpi = document.getElementById('k-lucro');
+  if(lKpi){ lKpi.textContent=fmt(r.lucro); lKpi.style.color=r.lucro>=0?'var(--green)':'var(--red)'; }
+  setEl('k-margem', fmtPct(r.margLiq));
+  setEl('k-pe',     fmt(r.pe));
+  setEl('k-vendas', fmtN(r.vendas));
+}
+
+// ═══════════════════════════════════════
+// DIAGNÓSTICO
+// ═══════════════════════════════════════
+function renderDiag(r){
+  const msgs = [];
+  if(r.lucro<0)
+    msgs.push('🔴 <strong>Operação no prejuízo.</strong> Você precisa faturar pelo menos '+fmt(r.pe)+' para cobrir todos os custos.');
+  else if(r.lucro < r.cf*0.15)
+    msgs.push('🟡 <strong>Margem perigosa:</strong> lucro cobre menos de 15% dos custos fixos. Qualquer variação te derruba.');
+  else
+    msgs.push('🟢 <strong>Operação saudável</strong> com lucro líquido de '+fmt(r.lucro)+'.');
+
+  const cacShare = r.trafego/r.fat;
+  if(cacShare>0.20)
+    msgs.push('🔴 <strong>CAC alto:</strong> '+fmtPct(cacShare)+' do faturamento vai para anúncios. Meta: abaixo de 15%.');
+  else
+    msgs.push('✅ <strong>CAC sob controle:</strong> '+fmtPct(cacShare)+' do faturamento em tráfego.');
+
+  if(r.mcPct<0.25)
+    msgs.push('⚠️ <strong>Margem de contribuição baixa ('+fmtPct(r.mcPct)+'):</strong> para cada R$1 vendido, só '+fmtPct(r.mcPct)+' sobra para pagar fixos. Aumente o ticket ou o markup.');
+
+  const alShare = gi('cf-aluguel')/r.fat;
+  if(alShare>0.10)
+    msgs.push('⚠️ <strong>Aluguel pesado:</strong> consome '+fmtPct(alShare)+' do faturamento. Ideal: abaixo de 8%.');
+
+  document.getElementById('diagList').innerHTML = msgs.map(m=>'<li>'+m+'</li>').join('');
+}
+
+// ═══════════════════════════════════════
+// TABELAS DE CENÁRIOS
+// ═══════════════════════════════════════
+function makeScenario(overrides){
+  const b = readInputs();
+  const fat     = overrides.fat     !== undefined ? overrides.fat     : b.fat;
+  const ticket  = overrides.ticket  !== undefined ? overrides.ticket  : b.ticket;
+  const cac     = overrides.cac     !== undefined ? overrides.cac     : b.cac;
+  return calcAll(fat,ticket,b.markup,cac,gi('impEntrada'),gi('impSaida'),gi('gateway'),b.cf);
+}
+
+const TBL_METRICS = [
+  {l:'Nº de Vendas',          fn:r=>fmtN(r.vendas),   cls:_=>''},
+  {l:'Tráfego / Anúncios',    fn:r=>fmt(r.trafego),   cls:_=>'tr'},
+  {l:'Total Custos Variáveis',fn:r=>fmt(r.totalCV),   cls:_=>'tr'},
+  {l:'Margem Contribuição',   fn:r=>fmt(r.mc),        cls:r=>r.mc>=0?'tg':'tr'},
+  {l:'Margem Contrib. (%)',   fn:r=>fmtPct(r.mcPct),  cls:r=>r.mcPct>=0.25?'tg':r.mcPct>=0.15?'ta':'tr'},
+  {l:'💰 Lucro Líquido',      fn:r=>fmt(r.lucro),     cls:r=>r.lucro>=0?'tg':'tr', bold:true},
+  {l:'Margem Líquida (%)',    fn:r=>fmtPct(r.margLiq),cls:r=>r.margLiq>=0.05?'tg':r.margLiq>=0?'ta':'tr'},
+];
+
+function renderTable(tbodyId, scenarios){
+  const tb = document.getElementById(tbodyId);
+  tb.innerHTML = TBL_METRICS.map(m=>{
+    const bold = m.bold?'tbold':'';
+    const tds = scenarios.map(r=>'<td class="'+m.cls(r)+' '+bold+'">'+m.fn(r)+'</td>').join('');
+    return '<tr class="'+(m.bold?'rowhl':'')+'"><td>'+m.l+'</td>'+tds+'</tr>';
+  }).join('');
+}
+
+function renderTablesCAC(){
+  renderTable('tbodyCAC',[10,8,6,4,2].map(cac=>makeScenario({cac})));
+}
+function renderTablesTicket(){
+  renderTable('tbodyTicket',[49.90,69.90,89.90,109.90,149.90].map(ticket=>makeScenario({ticket})));
+}
+
+// ═══════════════════════════════════════
+// UPDATE ALL
+// ═══════════════════════════════════════
+let cached = null;
+function update(){
+  cached = readInputs();
+  renderKPIs(cached);
+  renderDRE(cached);
+  renderDiag(cached);
+  renderTablesCAC();
+  renderTablesTicket();
+}
+document.querySelectorAll('input[type="number"]').forEach(el=>el.addEventListener('input',update));
+update();
+
+// ═══════════════════════════════════════
+// GERA PDF
+// ═══════════════════════════════════════
+let pdfBlob = null;
+
+async function gerarPDF(nome){
+  const {jsPDF} = window.jspdf;
+  const doc = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const r = cached;
+  const W=210, M=18;
+
+  const bg  = (x,y,w,h,c)=>{doc.setFillColor(c);doc.rect(x,y,w,h,'F');};
+  const txt = (t,x,y,o={})=>{
+    doc.setFontSize(o.size||10);
+    doc.setTextColor(o.color||'#E2E8F5');
+    doc.setFont('helvetica',o.style||'normal');
+    doc.text(String(t),x,y,o.align?{align:o.align}:{});
+  };
+
+  // Background
+  bg(0,0,W,297,'#07090F');
+
+  // Header
+  bg(0,0,W,36,'#0D1220');
+  doc.setFillColor('#00E5A0');doc.rect(0,34,W,2,'F');
+  txt('SIMULADOR FINANCEIRO',M,15,{size:16,style:'bold',color:'#00E5A0'});
+  txt('Análise de Margem e Crescimento',M,23,{size:10,color:'#8898B0'});
+  txt(nome,W-M,14,{size:9,color:'#8898B0',align:'right'});
+  txt(new Date().toLocaleDateString('pt-BR'),W-M,21,{size:9,color:'#5B6C8A',align:'right'});
+
+  let y=44;
+  // KPI cards
+  const kw=(W-M*2-9)/4;
+  [
+    {l:'Faturamento',   v:fmt(r.fat),        c:'#E2E8F5'},
+    {l:'Lucro Líquido', v:fmt(r.lucro),      c:r.lucro>=0?'#00E5A0':'#F43F5E'},
+    {l:'Margem Líquida',v:fmtPct(r.margLiq), c:'#3B82F6'},
+    {l:'Ponto Equil.',  v:fmt(r.pe),         c:'#F59E0B'},
+  ].forEach((k,i)=>{
+    const x=M+i*(kw+3);
+    bg(x,y,kw,18,'#0D1220');
+    doc.setDrawColor('#00E5A0');doc.setLineWidth(0.3);doc.line(x,y+18,x+kw,y+18);
+    txt(k.l,x+5,y+7,{size:7,color:'#5B6C8A'});
+    txt(k.v,x+5,y+14,{size:8.5,style:'bold',color:k.c});
+  });
+  y+=26;
+
+  // DRE section
+  const section=(title,rows,sy)=>{
+    bg(M,sy,W-M*2,8,'#0D1220');
+    txt(title,M+4,sy+5.5,{size:8,style:'bold',color:'#00E5A0'});
+    let ry=sy+8;
+    rows.forEach((row,i)=>{
+      bg(M,ry,W-M*2,6,i%2===0?'#0F1623':'#0D1220');
+      txt(row[0],M+5,ry+4.3,{size:8,color:'#8898B0'});
+      txt(row[1],W-M-4,ry+4.3,{size:8,style:'bold',color:row[2]||'#E2E8F5',align:'right'});
+      ry+=6;
+    });
+    return ry+4;
+  };
+
+  y=section('DEMONSTRATIVO DE RESULTADO (DRE)',[
+    ['Faturamento Bruto',        fmt(r.fat),                       '#E2E8F5'],
+    ['CMV (Custo da Mercadoria)','('+fmt(r.cmv)+')',               '#F43F5E'],
+    ['Imposto na Entrada',       '('+fmt(r.iEnt)+')',              '#F43F5E'],
+    ['Imposto na Saída',         '('+fmt(r.iSai)+')',              '#F43F5E'],
+    ['Taxa Gateway/Cartão',      '('+fmt(r.gateway)+')',           '#F43F5E'],
+    ['Tráfego / Anúncios',       '('+fmt(r.trafego)+')',           '#F43F5E'],
+    ['Total Custos Variáveis',   '('+fmt(r.totalCV)+')',           '#F43F5E'],
+    ['Margem de Contribuição',    fmt(r.mc)+' ('+fmtPct(r.mcPct)+')', r.mcPct>=0.25?'#00E5A0':'#F59E0B'],
+    ['Total Custos Fixos',       '('+fmt(r.cf)+')',                '#F43F5E'],
+    ['LUCRO LÍQUIDO',             fmt(r.lucro),                    r.lucro>=0?'#00E5A0':'#F43F5E'],
+    ['Margem Líquida',            fmtPct(r.margLiq),              r.margLiq>=0.05?'#00E5A0':'#F43F5E'],
+    ['Ponto de Equilíbrio',       fmt(r.pe)+' / '+fmtN(r.peV)+' vendas','#F59E0B'],
+  ],y);
+
+  // Tabela CAC
+  y+=2;
+  bg(M,y,W-M*2,8,'#0D1220');
+  txt('IMPACTO DO CAC NO LUCRO LÍQUIDO',M+4,y+5.5,{size:8,style:'bold',color:'#00E5A0'});
+  y+=8;
+  const cw=(W-M*2)/6;
+  bg(M,y,W-M*2,7,'#151E2E');
+  ['Métrica','R$10','R$8','R$6','R$4','R$2'].forEach((h,i)=>{
+    txt(h,M+cw*i+(i===0?4:cw-4),y+5,{size:7,style:'bold',color:'#5B6C8A',align:i===0?'left':'right'});
+  });
+  y+=7;
+  const cacScens=[10,8,6,4,2].map(cac=>{
+    const cf=gi('cf-aluguel')+gi('cf-salarios')+gi('cf-energia')+gi('cf-agencia')+gi('cf-contador')+gi('cf-seguranca')+gi('cf-ferramentas');
+    return calcAll(gi('faturamento'),gi('ticket'),gi('markup'),cac,gi('impEntrada'),gi('impSaida'),gi('gateway'),cf);
+  });
+  [
+    ['Vendas',          s=>fmtN(s.vendas),    _=>'#E2E8F5'],
+    ['Tráfego (R$)',    s=>fmt(s.trafego),    _=>'#F43F5E'],
+    ['Margem Contrib.',s=>fmtPct(s.mcPct),   s=>s.mcPct>=0.25?'#00E5A0':s.mcPct>=0.15?'#F59E0B':'#F43F5E'],
+    ['Lucro Líquido',  s=>fmt(s.lucro),      s=>s.lucro>=0?'#00E5A0':'#F43F5E'],
+  ].forEach((row,ri)=>{
+    bg(M,y,W-M*2,6,ri%2===0?'#0F1623':'#0D1220');
+    txt(row[0],M+4,y+4.3,{size:7.5,color:'#8898B0'});
+    cacScens.forEach((s,si)=>{
+      txt(row[1](s),M+cw*(si+1)+cw-4,y+4.3,{size:7.5,style:'bold',color:row[2](s),align:'right'});
+    });
+    y+=6;
+  });
+
+  // Footer
+  y=283;
+  doc.setDrawColor('#1A2336');doc.setLineWidth(0.4);doc.line(M,y,W-M,y);
+  txt('Simulador Financeiro — Os números se baseiam nos dados inseridos pelo usuário.',W/2,y+7,{size:7,color:'#5B6C8A',align:'center'});
+
+  pdfBlob = doc.output('blob');
+  return pdfBlob;
+}
+
+// ═══════════════════════════════════════
+// MODAL LOGIC
+// ═══════════════════════════════════════
+const overlay   = document.getElementById('overlay');
+const modalClose= document.getElementById('modalClose');
+const formSec   = document.getElementById('formSection');
+const succSec   = document.getElementById('successSection');
+const btnSubmit = document.getElementById('btnSubmit');
+const errMsg    = document.getElementById('errMsg');
+const btnSpin   = document.getElementById('btnSpin');
+const btnTxt    = document.getElementById('btnTxt');
+
+document.getElementById('btnDownload').addEventListener('click',()=>{
+  formSec.style.display='block'; succSec.style.display='none';
+  overlay.classList.add('open');
+});
+modalClose.addEventListener('click',()=>overlay.classList.remove('open'));
+overlay.addEventListener('click',e=>{ if(e.target===overlay) overlay.classList.remove('open'); });
+
+btnSubmit.addEventListener('click', async ()=>{
+  const nome     = document.getElementById('m-nome').value.trim();
+  const whatsapp = document.getElementById('m-whatsapp').value.trim();
+  const email    = document.getElementById('m-email').value.trim();
+
+  if(!nome||!whatsapp||!email||!email.includes('@')){
+    errMsg.style.display='block'; return;
+  }
+  errMsg.style.display='none';
+  btnSubmit.disabled=true;
+  btnTxt.textContent='Gerando PDF...';
+  btnSpin.style.display='block';
+
+  try {
+    const r = cached;
+
+    // 1. Salvar no Supabase
+    await sb.from(CFG.SUPABASE_TABLE).insert([{
+      nome, whatsapp, email,
+      faturamento:      r.fat,
+      ticket_medio:     r.ticket,
+      cac:              r.cac,
+      markup:           r.markup,
+      lucro_liquido:    r.lucro,
+      margem_pct:       +(r.margLiq*100).toFixed(2),
+      ponto_equilibrio: r.pe,
+      created_at:       new Date().toISOString(),
+    }]);
+
+    // 2. Enviar e-mail via EmailJS
+    await emailjs.send(CFG.EMAILJS_SERVICE_ID, CFG.EMAILJS_TEMPLATE_ID,{
+      to_name:    nome,
+      to_email:   email,
+      whatsapp:   whatsapp,
+      faturamento: fmt(r.fat),
+      lucro:       fmt(r.lucro),
+      margem:      fmtPct(r.margLiq),
+      pe:          fmt(r.pe),
+      cac:         'R$ '+r.cac,
+      ticket:      fmt(r.ticket),
+    });
+
+    // 3. Gerar PDF
+    await gerarPDF(nome);
+
+    // 4. Mostrar sucesso
+    formSec.style.display='none';
+    succSec.style.display='block';
+
+  } catch(err){
+    console.error(err);
+    errMsg.textContent='⚠️ Erro ao processar. Tente novamente.';
+    errMsg.style.display='block';
+    btnSubmit.disabled=false;
+    btnTxt.textContent='Gerar meu PDF agora';
+    btnSpin.style.display='none';
+  }
+});
+
+document.getElementById('btnFinalPDF').addEventListener('click',()=>{
+  if(!pdfBlob) return;
+  const url=URL.createObjectURL(pdfBlob);
+  const a=document.createElement('a');
+  a.href=url; a.download='analise-financeira.pdf'; a.click();
+  URL.revokeObjectURL(url);
+  overlay.classList.remove('open');
+});
+</script>
+</body>
+</html>
